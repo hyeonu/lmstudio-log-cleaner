@@ -44,10 +44,6 @@
         <key>RETENTION_DAYS</key>
         <string>__RETENTION_DAYS__</string>
     </dict>
-
-    <key>StandardOutPath</key>
-    <string>__HOME__/Library/Logs/lmstudio-log-cleaner.log</string>
-    <key>StandardErrorPath</key>
-    <string>__HOME__/Library/Logs/lmstudio-log-cleaner.log</string>
+    <!-- StandardOutPath/StandardErrorPath를 두지 않아, 실행 출력이 로그 파일로 남지 않는다. -->
 </dict>
 </plist>

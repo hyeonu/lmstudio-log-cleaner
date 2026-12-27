@@ -13,7 +13,6 @@
 # 설치 위치:
 #   ~/Library/Scripts/lmstudio-log-cleaner.sh
 #   ~/Library/LaunchAgents/com.local.lmstudio-log-cleaner.plist
-#   실행 로그: ~/Library/Logs/lmstudio-log-cleaner.log
 #
 # LaunchAgent는 gui/$(id -u) 도메인에 등록되며, 로그인한 사용자로 실행된다.
 
@@ -149,7 +148,7 @@ case "$RETENTION_DAYS" in
     *) printf '보관 정책: RETENTION_DAYS=%s (오늘 포함 최근 %s일치)\n' "$RETENTION_DAYS" "$RETENTION_DAYS" ;;
 esac
 
-mkdir -p "$HOME/Library/Scripts" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+mkdir -p "$HOME/Library/Scripts" "$HOME/Library/LaunchAgents"
 
 # 1) 스크립트 설치 (현재 사용자 소유)
 printf '스크립트 설치: %s\n' "$SCRIPT_DST"
@@ -194,4 +193,3 @@ printf '설치 완료. 상태 확인:\n'
 launchctl print "${DOMAIN}/${LABEL}" 2>/dev/null | /usr/bin/head -n 20 || true
 printf '\n수동 테스트(삭제 예정만 출력): %s --dry-run\n' "$SCRIPT_DST"
 printf '지금 바로 한 번 실행: launchctl kickstart -k %s/%s\n' "$DOMAIN" "$LABEL"
-printf '실행 로그: %s\n' "$HOME/Library/Logs/lmstudio-log-cleaner.log"

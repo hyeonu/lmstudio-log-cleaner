@@ -24,7 +24,6 @@
 - `__HOME__`, `__RUN_AT_LOAD__`, `__RETENTION_DAYS__`, `__SCHEDULE_HOUR__`/`__SCHEDULE_MINUTE__`가 치환된 뒤
   `plutil -lint` 검증, 설치된 스케줄·`RunAtLoad`·`RETENTION_DAYS` 값도 확인
 - 에이전트 부트스트랩: `launchctl bootstrap gui/$(id -u) ...`
-- 실행 로그: `~/Library/Logs/lmstudio-log-cleaner.log`
 
 ### RunAtLoad 옵션
 
@@ -109,9 +108,8 @@ LM Studio가 다음 회전/재시작 시 새 파일을 만듭니다.
 # 지금 바로 한 번 실행
 launchctl kickstart -k gui/$(id -u)/com.local.lmstudio-log-cleaner
 
-# 상태 / 실행 로그 확인
+# 상태 확인
 launchctl print gui/$(id -u)/com.local.lmstudio-log-cleaner
-tail -f ~/Library/Logs/lmstudio-log-cleaner.log
 ls -lh ~/.lmstudio/server-logs/*/
 ```
 
