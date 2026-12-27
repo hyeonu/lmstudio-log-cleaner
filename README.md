@@ -33,7 +33,7 @@ LM Studio가 다음 회전/재시작 시 새 파일을 만듭니다.
 ## 파일 구성
 
 ```
-com.local.lmstudio-log-cleaner.plist  # LaunchAgent 정의 템플릿 (__HOME__ 치환 대상)
+com.local.lmstudio-log-cleaner.plist  # LaunchAgent 정의 템플릿 (__HOME__/__RUN_AT_LOAD__ 치환 대상)
 lmstudio-log-cleaner.sh               # 실제 삭제 스크립트 (--dry-run 지원)
 install.sh                            # 설치: ~/Library/Scripts + ~/Library/LaunchAgents
 uninstall.sh                          # 제거 (로그 파일은 건드리지 않음)
@@ -43,16 +43,33 @@ tests/test-cleaner.sh                 # 가짜 홈에서 삭제/유지 정책 �
 ## 설치
 
 ```bash
-./install.sh
+./install.sh                        # 기본: 매일 자정만 실행 (RunAtLoad=false)
+./install.sh --run-at-load          # 로그인할 때마다도 즉시 실행 (RunAtLoad=true)
+./install.sh --help                 # 옵션 설명
 ```
 
 설치하면 다음이 됩니다.
 
 - 스크립트 → `~/Library/Scripts/lmstudio-log-cleaner.sh` (755)
 - plist → `~/Library/LaunchAgents/com.local.lmstudio-log-cleaner.plist` (644)
-- `__HOME__`이 설치 사용자의 홈으로 치환된 뒤 `plutil -lint` 검증
+- `__HOME__`과 `__RUN_AT_LOAD__`가 치환된 뒤 `plutil -lint` 검증, 설치된
+  `RunAtLoad` 값도 확인
 - 에이전트 부트스트랩: `launchctl bootstrap gui/$(id -u) ...`
 - 실행 로그: `~/Library/Logs/lmstudio-log-cleaner.log`
+
+### RunAtLoad 옵션
+
+| 방법 | 동작 |
+| --- | --- |
+| `./install.sh` (기본) / `--no-run-at-load` | 매일 자정만 실행 |
+| `./install.sh --run-at-load` | 로그인할 때마다 즉시 실행 (자정에도 실행) |
+| `./install.sh --run-at-load=true` / `--run-at-load=false` | 명시적 값 지정 |
+| `RUN_AT_LOAD=1 ./install.sh` | 환경변수 지정 (CLI 옵션이 우선) |
+
+`--run-at-load`로 설치하면 부트스트랩 직후에도 한 번 실행됩니다. 따라서
+설치 시점에 `RETENTION_DAYS` 정책에 따라 그날은 아닌 오래된 로그가 즉시
+삭제될 수 있습니다 (기본 `RETENTION_DAYS=1`이면 오늘 로그는 유지됨).
+끄려면 `./install.sh`를 다시 실행하세요.
 
 ## 테스트 / 수동 실행
 
@@ -113,7 +130,7 @@ sudo rm -f /Library/LaunchDaemons/com.local.lmstudio-log-cleaner.plist \
 
 - LaunchAgent는 로그인한 세션에서만 실행됩니다. 자정에 로그아웃 상태이면
   해당 실행은 다음 자정까지 기다릴 수 있습니다. 로그인할 때마다 실행하려면
-  plist의 `RunAtLoad`를 켜세요.
+  `./install.sh --run-at-load`로 설치하세요.
 - `RunAtLoad`는 기본값으로 꺼두었습니다. 자정 실행만으로 충분하므로,
   로그인 시 하루치 로그가 조기 삭제되는 일을 방지합니다.
 - `TMPDIR`가 설정되지 않은 launchd 환경에서는 스크립트가 `/var/folders`를

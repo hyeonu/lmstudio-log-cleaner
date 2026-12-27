@@ -24,10 +24,11 @@
         </dict>
     </array>
 
-    <!-- 로그인할 때마다 실행하지 않는다. 매일 자정 실행만으로 충분하므로
-         RunAtLoad를 켜면 로그인 시 하루치 로그가 조기 삭제될 수 있다. -->
+    <!-- 기본값은 false(매일 자정만). install.sh --run-at-load 로 설치하면
+         install.sh가 __RUN_AT_LOAD__를 <true/>로 치환해 로그인할 때마다도
+         즉시 실행한다 (설치 직후 부트스트랩 시에도 한 번 실행됨). -->
     <key>RunAtLoad</key>
-    <false/>
+    __RUN_AT_LOAD__
 
     <key>EnvironmentVariables</key>
     <dict>
