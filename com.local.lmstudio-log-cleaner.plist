@@ -13,18 +13,19 @@
         <string>__HOME__/Library/Scripts/lmstudio-log-cleaner.sh</string>
     </array>
 
-    <!-- 매일 자정. StartCalendarInterval을 배열로 두면 항목을 늘릴 수 있다. -->
+    <!-- 매일 HH:MM. install.sh --schedule <HH:MM>으로 설치하면
+         install.sh가 __SCHEDULE_HOUR__/__SCHEDULE_MINUTE__를 치환한다. 기본값은 00:00. -->
     <key>StartCalendarInterval</key>
     <array>
         <dict>
             <key>Hour</key>
-            <integer>0</integer>
+            <integer>__SCHEDULE_HOUR__</integer>
             <key>Minute</key>
-            <integer>0</integer>
+            <integer>__SCHEDULE_MINUTE__</integer>
         </dict>
     </array>
 
-    <!-- 기본값은 false(매일 자정만). install.sh --run-at-load 로 설치하면
+    <!-- 기본값은 false(설정한 시각만). install.sh --run-at-load 로 설치하면
          install.sh가 __RUN_AT_LOAD__를 <true/>로 치환해 로그인할 때마다도
          즉시 실행한다 (설치 직후 부트스트랩 시에도 한 번 실행됨). -->
     <key>RunAtLoad</key>
