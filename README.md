@@ -113,19 +113,6 @@ ls -lh ~/.lmstudio/server-logs/*/
 
 에이전트와 스크립트만 제거되며, 이미 쌓인 LM Studio 로그 파일은 그대로 남습니다.
 
-## 이전 LaunchDaemon에서 마이그레이션
-
-이전 버전(`/Library/LaunchDaemons` + `/Library/Scripts`, root 실행)을 설치한
-적이 있다면, LaunchAgent 설치 전에 다음으로 데몬을 먼저 제거해야 합니다.
-(설치하지 않았다면 이 절은 건너뛰어도 됩니다.)
-
-```bash
-sudo launchctl bootout system/com.local.lmstudio-log-cleaner
-sudo rm -f /Library/LaunchDaemons/com.local.lmstudio-log-cleaner.plist \
-           /Library/Scripts/lmstudio-log-cleaner.sh
-./install.sh
-```
-
 ## 주의사항
 
 - LaunchAgent는 로그인한 세션에서만 실행됩니다. 자정에 로그아웃 상태이면

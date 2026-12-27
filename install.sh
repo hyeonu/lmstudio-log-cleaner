@@ -14,8 +14,6 @@
 #   실행 로그: ~/Library/Logs/lmstudio-log-cleaner.log
 #
 # LaunchAgent는 gui/$(id -u) 도메인에 등록되며, 로그인한 사용자로 실행된다.
-# 이전 LaunchDaemon(/Library/LaunchDaemons에 설치된 것)이 남아 있으면
-# README의 '이전 LaunchDaemon에서 마이그레이션' 절을 참고해 제거한다.
 
 set -euo pipefail
 
