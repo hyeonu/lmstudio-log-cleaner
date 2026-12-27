@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- LaunchAgent: 로그인한 사용자 세션에서만, 그 사용자로 실행된다.
+         install.sh가 __HOME__ 플레이스홀더를 설치하는 사용자의 홈으로 치환한다.
+         (ProgramArguments에 ~를 쓸 수 없어 절대 경로로 고정한다.) -->
+    <key>Label</key>
+    <string>com.local.lmstudio-log-cleaner</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__HOME__/Library/Scripts/lmstudio-log-cleaner.sh</string>
+    </array>
+
+    <!-- 매일 자정. StartCalendarInterval을 배열로 두면 항목을 늘릴 수 있다. -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Hour</key>
+            <integer>0</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+    </array>
+
+    <!-- 로그인할 때마다 실행하지 않는다. 매일 자정 실행만으로 충분하므로
+         RunAtLoad를 켜면 로그인 시 하루치 로그가 조기 삭제될 수 있다. -->
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <!-- launchd가 HOME을 주지 않는 경우를 대비해 명시적으로 고정한다. -->
+        <key>HOME</key>
+        <string>__HOME__</string>
+        <!-- 보관 일수(오늘 포함). 1=오늘만 남김(기본), 7=최근 7일치,
+             0=오늘 포함 전부 삭제. 바꾸려면 이 값을 고친 뒤 install.sh를 다시 실행한다. -->
+        <key>RETENTION_DAYS</key>
+        <string>1</string>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>__HOME__/Library/Logs/lmstudio-log-cleaner.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/Library/Logs/lmstudio-log-cleaner.log</string>
+</dict>
+</plist>

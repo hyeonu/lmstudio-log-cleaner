@@ -1,0 +1,121 @@
+# LM Studio 서버 로그 매일 삭제 (macOS LaunchAgent)
+
+매일 자정(00:00)에 LM Studio의 **서버 로그만** 삭제하는 LaunchAgent입니다.
+로그인한 사용자 세션에서만, 그 사용자로 실행됩니다. `sudo` 없이 설치하고
+사용자 홈(`$HOME`) 기준으로 동작합니다.
+
+> 이 머신에서 실제 확인한 경로 기준입니다 (LM Studio 0.3.x).
+> `~/Library/Logs/LM Studio/main.log`는 앱 로그라 기본값으로 삭제하지 않습니다.
+
+## 삭제 대상
+
+| 대상 | 비고 |
+| --- | --- |
+| `~/.lmstudio/server-logs/YYYY-MM/YYYY-MM-DD.N.log` | 현재 버전, 날짜별 회전 로그 |
+| `~/.lmstudio/logs/*.log` | 구 버전 |
+| `lmstudio-server-log.txt` (`/tmp`, 사용자 `$TMPDIR`) | 구 버전, 단일 롤링 파일 |
+
+모델, 설정(`settings.json`), 대화 기록 등은 건드리지 않습니다.
+비어진 월별 디렉터리(`2026-08/` 등)만 정리하고, `server-logs/` 자체는 남깁니다.
+
+## 보관 정책 (기본: 오늘만 남김)
+
+`RETENTION_DAYS`는 오늘을 포함해 남길 일수입니다. 기본값 `1`이면 매일 자정 실행 시
+어제 로그부터 삭제됩니다. 서버가 실행 중이어도 파일 삭제(unlink)는 안전하며,
+LM Studio가 다음 회전/재시작 시 새 파일을 만듭니다.
+
+| `RETENTION_DAYS` | 동작 |
+| --- | --- |
+| `1` (기본) | 오늘 로그만 남김 |
+| `7` | 오늘 포함 최근 7일치만 남김 |
+| `0` | 오늘 포함 전부 삭제 (실행 중 서버의 열린 파일 핸들 주의) |
+
+## 파일 구성
+
+```
+com.local.lmstudio-log-cleaner.plist  # LaunchAgent 정의 템플릿 (__HOME__ 치환 대상)
+lmstudio-log-cleaner.sh               # 실제 삭제 스크립트 (--dry-run 지원)
+install.sh                            # 설치: ~/Library/Scripts + ~/Library/LaunchAgents
+uninstall.sh                          # 제거 (로그 파일은 건드리지 않음)
+tests/test-cleaner.sh                 # 가짜 홈에서 삭제/유지 정책 검증
+```
+
+## 설치
+
+```bash
+./install.sh
+```
+
+설치하면 다음이 됩니다.
+
+- 스크립트 → `~/Library/Scripts/lmstudio-log-cleaner.sh` (755)
+- plist → `~/Library/LaunchAgents/com.local.lmstudio-log-cleaner.plist` (644)
+- `__HOME__`이 설치 사용자의 홈으로 치환된 뒤 `plutil -lint` 검증
+- 에이전트 부트스트랩: `launchctl bootstrap gui/$(id -u) ...`
+- 실행 로그: `~/Library/Logs/lmstudio-log-cleaner.log`
+
+## 테스트 / 수동 실행
+
+설치 전에, 실제 홈에는 손대지 않는 테스트를 먼저 실행할 수 있습니다.
+
+```bash
+./tests/test-cleaner.sh
+```
+
+설치 후:
+
+```bash
+# 삭제 예정만 출력 (실삭제 없음)
+~/Library/Scripts/lmstudio-log-cleaner.sh --dry-run
+
+# 지금 바로 한 번 실행
+launchctl kickstart -k gui/$(id -u)/com.local.lmstudio-log-cleaner
+
+# 상태 / 실행 로그 확인
+launchctl print gui/$(id -u)/com.local.lmstudio-log-cleaner
+tail -f ~/Library/Logs/lmstudio-log-cleaner.log
+ls -lh ~/.lmstudio/server-logs/*/
+```
+
+## 보관 일수 변경
+
+`com.local.lmstudio-log-cleaner.plist`의 `EnvironmentVariables`에서
+`RETENTION_DAYS` 값을 바꾼 뒤 설치 스크립트를 다시 실행합니다.
+
+```bash
+# 예: 최근 7일치만 남기기
+#   <key>RETENTION_DAYS</key> <string>7</string> 로 수정 후
+./install.sh
+```
+
+## 제거
+
+```bash
+./uninstall.sh
+```
+
+에이전트와 스크립트만 제거되며, 이미 쌓인 LM Studio 로그 파일은 그대로 남습니다.
+
+## 이전 LaunchDaemon에서 마이그레이션
+
+이전 버전(`/Library/LaunchDaemons` + `/Library/Scripts`, root 실행)을 설치한
+적이 있다면, LaunchAgent 설치 전에 다음으로 데몬을 먼저 제거해야 합니다.
+(설치하지 않았다면 이 절은 건너뛰어도 됩니다.)
+
+```bash
+sudo launchctl bootout system/com.local.lmstudio-log-cleaner
+sudo rm -f /Library/LaunchDaemons/com.local.lmstudio-log-cleaner.plist \
+           /Library/Scripts/lmstudio-log-cleaner.sh
+./install.sh
+```
+
+## 주의사항
+
+- LaunchAgent는 로그인한 세션에서만 실행됩니다. 자정에 로그아웃 상태이면
+  해당 실행은 다음 자정까지 기다릴 수 있습니다. 로그인할 때마다 실행하려면
+  plist의 `RunAtLoad`를 켜세요.
+- `RunAtLoad`는 기본값으로 꺼두었습니다. 자정 실행만으로 충분하므로,
+  로그인 시 하루치 로그가 조기 삭제되는 일을 방지합니다.
+- `TMPDIR`가 설정되지 않은 launchd 환경에서는 스크립트가 `/var/folders`를
+  탐색해 구 버전 `lmstudio-server-log.txt`를 찾습니다.
+  다른 사용자의 파일은 권한상 삭제되지 않습니다.
