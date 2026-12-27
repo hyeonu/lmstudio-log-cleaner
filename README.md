@@ -33,7 +33,7 @@ LM Studio가 다음 회전/재시작 시 새 파일을 만듭니다.
 ## 파일 구성
 
 ```
-com.local.lmstudio-log-cleaner.plist  # LaunchAgent 정의 템플릿 (__HOME__/__RUN_AT_LOAD__ 치환 대상)
+com.local.lmstudio-log-cleaner.plist  # LaunchAgent 정의 템플릿 (__HOME__/__RUN_AT_LOAD__/__RETENTION_DAYS__ 치환 대상)
 lmstudio-log-cleaner.sh               # 실제 삭제 스크립트 (--dry-run 지원)
 install.sh                            # 설치: ~/Library/Scripts + ~/Library/LaunchAgents
 uninstall.sh                          # 제거 (로그 파일은 건드리지 않음)
@@ -43,8 +43,9 @@ tests/test-cleaner.sh                 # 가짜 홈에서 삭제/유지 정책 �
 ## 설치
 
 ```bash
-./install.sh                        # 기본: 매일 자정만 실행 (RunAtLoad=false)
+./install.sh                        # 기본: 매일 자정만 실행, 보관 1일 (RunAtLoad=false)
 ./install.sh --run-at-load          # 로그인할 때마다도 즉시 실행 (RunAtLoad=true)
+./install.sh --retention-days 7     # 보관 정책: 오늘 포함 최근 7일치만 남김
 ./install.sh --help                 # 옵션 설명
 ```
 
@@ -52,8 +53,8 @@ tests/test-cleaner.sh                 # 가짜 홈에서 삭제/유지 정책 �
 
 - 스크립트 → `~/Library/Scripts/lmstudio-log-cleaner.sh` (755)
 - plist → `~/Library/LaunchAgents/com.local.lmstudio-log-cleaner.plist` (644)
-- `__HOME__`과 `__RUN_AT_LOAD__`가 치환된 뒤 `plutil -lint` 검증, 설치된
-  `RunAtLoad` 값도 확인
+- `__HOME__`, `__RUN_AT_LOAD__`, `__RETENTION_DAYS__`가 치환된 뒤
+  `plutil -lint` 검증, 설치된 `RunAtLoad`와 `RETENTION_DAYS` 값도 확인
 - 에이전트 부트스트랩: `launchctl bootstrap gui/$(id -u) ...`
 - 실행 로그: `~/Library/Logs/lmstudio-log-cleaner.log`
 
@@ -94,16 +95,18 @@ tail -f ~/Library/Logs/lmstudio-log-cleaner.log
 ls -lh ~/.lmstudio/server-logs/*/
 ```
 
-## 보관 일수 변경
+### 보관 정책 옵션
 
-`com.local.lmstudio-log-cleaner.plist`의 `EnvironmentVariables`에서
-`RETENTION_DAYS` 값을 바꾼 뒤 설치 스크립트를 다시 실행합니다.
+보관 일수는 설치 시 `--retention-days`로 지정합니다. plist를 직접 고칠 필요는 없습니다.
 
-```bash
-# 예: 최근 7일치만 남기기
-#   <key>RETENTION_DAYS</key> <string>7</string> 로 수정 후
-./install.sh
-```
+| 방법 | 동작 |
+| --- | --- |
+| `./install.sh` (기본) | 보관 1일 (오늘만 남김) |
+| `./install.sh --retention-days 7` | 오늘 포함 최근 7일치만 남김 |
+| `./install.sh --retention-days=0` | 오늘 포함 전부 삭제 |
+| `RETENTION_DAYS=7 ./install.sh` | 환경변수 지정 (CLI 옵션이 우선) |
+
+바꾸려면 해당 옵션으로 설치 스크립트를 다시 실행하세요. 예: `./install.sh --retention-days 7`
 
 ## 제거
 

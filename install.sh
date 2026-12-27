@@ -2,9 +2,10 @@
 # LM Studio 서버 로그 정리 LaunchAgent 설치 (sudo 불필요, 현재 사용자용)
 #
 # 사용법:
-#   ./install.sh                        # 기본: 매일 자정만 실행 (RunAtLoad=false)
+#   ./install.sh                        # 기본: 매일 자정만 실행, 보관 1일 (RunAtLoad=false)
 #   ./install.sh --run-at-load          # 로그인할 때마다도 즉시 실행 (RunAtLoad=true)
 #   ./install.sh --no-run-at-load       # 명시적으로 끄기 (기본값과 동일)
+#   ./install.sh --retention-days 7     # 보관 정책: 오늘 포함 최근 7일치만 남김 (기본 1)
 #   RUN_AT_LOAD=1 ./install.sh          # 환경변수로도 켤 수 있다 (CLI 옵션이 우선)
 #   ./install.sh --help
 #
@@ -26,14 +27,26 @@ PLIST_DST="$HOME/Library/LaunchAgents/${LABEL}.plist"
 DOMAIN="gui/$(id -u)"
 
 usage() {
-    printf 'Usage: %s [--run-at-load | --no-run-at-load | --run-at-load=<bool>] [--help]\n' "$0"
+    printf 'Usage: %s [--run-at-load | --no-run-at-load | --run-at-load=<bool>] [--retention-days <days> | --retention-days=<days>] [--help]\n' "$0"
     printf '\n'
-    printf '  (기본)                  매일 자정만 실행 (RunAtLoad=false)\n'
+    printf '  (기본)                  매일 자정만 실행 (RunAtLoad=false), 보관 1일\n'
     printf '  --run-at-load           로그인할 때마다도 즉시 실행 (RunAtLoad=true)\n'
     printf '                          설치 직후 부트스트랩 시에도 한 번 실행됩니다.\n'
     printf '  --no-run-at-load        명시적으로 끄기 (기본값과 동일)\n'
     printf '  --run-at-load=<bool>    true/1/yes/on 또는 false/0/no/off\n'
+    printf '  --retention-days <N>    보관 일수(오늘 포함). 1=오늘만, 7=최근 7일치, 0=전부 삭제\n'
+    printf '  --retention-days=<N>    위와 동일 (0 이상의 정수)\n'
     printf '  RUN_AT_LOAD=<bool>      환경변수 (CLI 옵션이 우선)\n'
+    printf '  RETENTION_DAYS=<N>      환경변수 (CLI 옵션이 우선)\n'
+}
+
+# 보관 일수를 검증하고 RETENTION_DAYS에 정규화된 10진수로 저장한다.
+# $1=값, $2=오류 메시지에 표시할 출처(--retention-days / RETENTION_DAYS)
+set_retention_days() {
+    case "$1" in
+        ''|*[!0-9]*) printf 'ERROR: %s 값은 0 이상의 정수여야 합니다: %s\n' "$2" "$1" >&2; exit 1 ;;
+    esac
+    RETENTION_DAYS=$((10#$1))
 }
 
 # RUN_AT_LOAD 환경변수를 기본값으로 읽고, CLI 옵션이 이를 덮어쓴다.
@@ -48,6 +61,13 @@ if [ -n "$RUN_AT_LOAD_ENV" ]; then
     esac
 fi
 
+# RETENTION_DAYS 환경변수를 기본값으로 읽고, CLI 옵션이 이를 덮어쓴다.
+RETENTION_DAYS_ENV="${RETENTION_DAYS:-}"
+RETENTION_DAYS=1
+if [ -n "$RETENTION_DAYS_ENV" ]; then
+    set_retention_days "$RETENTION_DAYS_ENV" "RETENTION_DAYS"
+fi
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --run-at-load) RUN_AT_LOAD=1 ;;
@@ -59,6 +79,15 @@ while [ $# -gt 0 ]; do
                 *) printf 'ERROR: --run-at-load 값은 true/1/yes/on 또는 false/0/no/off여야 합니다: %s\n' "$1" >&2; exit 1 ;;
             esac
             ;;
+        --retention-days)
+            if [ $# -lt 2 ]; then
+                printf 'ERROR: --retention-days 뒤에 일수를 지정하세요. 예: --retention-days 7\n' >&2
+                exit 1
+            fi
+            shift
+            set_retention_days "$1" "--retention-days"
+            ;;
+        --retention-days=*) set_retention_days "${1#--retention-days=}" "--retention-days" ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'ERROR: 알 수 없는 인자: %s\n' "$1" >&2; usage >&2; exit 1 ;;
     esac
@@ -77,6 +106,11 @@ esac
 
 printf '== %s(%s) LaunchAgent 설치 ==\n' "${USER:-?}" "$DOMAIN"
 printf 'RunAtLoad: %s\n' "$([ "$RUN_AT_LOAD" -eq 1 ] && printf 'true (로그인 시에도 즉시 실행)' || printf 'false (매일 자정만 실행)')"
+case "$RETENTION_DAYS" in
+    0) printf '보관 정책: RETENTION_DAYS=0 (오늘 포함 전부 삭제)\n' ;;
+    1) printf '보관 정책: RETENTION_DAYS=1 (오늘만 남김)\n' ;;
+    *) printf '보관 정책: RETENTION_DAYS=%s (오늘 포함 최근 %s일치)\n' "$RETENTION_DAYS" "$RETENTION_DAYS" ;;
+esac
 
 mkdir -p "$HOME/Library/Scripts" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 
@@ -85,15 +119,15 @@ printf '스크립트 설치: %s\n' "$SCRIPT_DST"
 cp "$SCRIPT_SRC" "$SCRIPT_DST"
 chmod 755 "$SCRIPT_DST"
 
-# 2) plist 설치: __HOME__과 __RUN_AT_LOAD__를 치환 후 검증
+# 2) plist 설치: __HOME__, __RUN_AT_LOAD__, __RETENTION_DAYS__를 치환 후 검증
 TMP_PLIST="$(/usr/bin/mktemp)"
 trap 'rm -f "$TMP_PLIST"' EXIT
 RUN_AT_LOAD_XML="<false/>"
 [ "$RUN_AT_LOAD" -eq 1 ] && RUN_AT_LOAD_XML="<true/>"
-/usr/bin/sed -e "s|__HOME__|$HOME|g" -e "s|__RUN_AT_LOAD__|$RUN_AT_LOAD_XML|g" "$PLIST_TEMPLATE" > "$TMP_PLIST"
-grep -q '__HOME__\|__RUN_AT_LOAD__' "$TMP_PLIST" && { printf 'ERROR: plist 플레이스홀더 치환이 실패했습니다.\n' >&2; exit 1; }
+/usr/bin/sed -e "s|__HOME__|$HOME|g" -e "s|__RUN_AT_LOAD__|$RUN_AT_LOAD_XML|g" -e "s|__RETENTION_DAYS__|$RETENTION_DAYS|g" "$PLIST_TEMPLATE" > "$TMP_PLIST"
+grep -q '__HOME__\|__RUN_AT_LOAD__\|__RETENTION_DAYS__' "$TMP_PLIST" && { printf 'ERROR: plist 플레이스홀더 치환이 실패했습니다.\n' >&2; exit 1; }
 plutil -lint "$TMP_PLIST"
-printf 'plist 설치: %s (RunAtLoad=%s)\n' "$PLIST_DST" "$([ "$RUN_AT_LOAD" -eq 1 ] && printf true || printf false)"
+printf 'plist 설치: %s (RunAtLoad=%s, RETENTION_DAYS=%s)\n' "$PLIST_DST" "$([ "$RUN_AT_LOAD" -eq 1 ] && printf true || printf false)" "$RETENTION_DAYS"
 cp "$TMP_PLIST" "$PLIST_DST"
 chmod 644 "$PLIST_DST"
 
@@ -104,10 +138,14 @@ fi
 launchctl bootout "${DOMAIN}/${LABEL}" 2>/dev/null || launchctl unload -w "$PLIST_DST" 2>/dev/null || true
 launchctl bootstrap "$DOMAIN" "$PLIST_DST" || launchctl load -w "$PLIST_DST"
 
-# 설치된 plist의 RunAtLoad가 요청한 값과 일치하는지 확인한다.
+# 설치된 plist의 RunAtLoad와 RETENTION_DAYS가 요청한 값과 일치하는지 확인한다.
 INSTALLED_RUN_AT_LOAD="$(plutil -extract RunAtLoad raw "$PLIST_DST" 2>/dev/null || true)"
 if [ "$INSTALLED_RUN_AT_LOAD" != "$([ "$RUN_AT_LOAD" -eq 1 ] && printf true || printf false)" ]; then
     printf 'WARN: 설치된 RunAtLoad(%s)가 요청 값(%s)과 다릅니다.\n' "${INSTALLED_RUN_AT_LOAD:-<없음>}" "$([ "$RUN_AT_LOAD" -eq 1 ] && printf true || printf false)" >&2
+fi
+INSTALLED_RETENTION_DAYS="$(plutil -extract EnvironmentVariables.RETENTION_DAYS raw "$PLIST_DST" 2>/dev/null || true)"
+if [ "$INSTALLED_RETENTION_DAYS" != "$RETENTION_DAYS" ]; then
+    printf 'WARN: 설치된 RETENTION_DAYS(%s)가 요청 값(%s)과 다릅니다.\n' "${INSTALLED_RETENTION_DAYS:-<없음>}" "$RETENTION_DAYS" >&2
 fi
 
 printf '설치 완료. 상태 확인:\n'

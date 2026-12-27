@@ -40,8 +40,10 @@ while [ $# -gt 0 ]; do
 done
 
 # RETENTION_DAYS가 숫자가 아니면 기본값 1로 되돌린다.
+# 10# 접두사로 앞에 0이 붙은 값(예: 007, 08)을 10진수로 정규화한다.
 case "$RETENTION_DAYS" in
     ''|*[!0-9]*) RETENTION_DAYS=1 ;;
+    *) RETENTION_DAYS=$((10#$RETENTION_DAYS)) ;;
 esac
 
 log() {

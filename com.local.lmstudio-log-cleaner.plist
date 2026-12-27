@@ -37,10 +37,11 @@
         <!-- launchd가 HOME을 주지 않는 경우를 대비해 명시적으로 고정한다. -->
         <key>HOME</key>
         <string>__HOME__</string>
-        <!-- 보관 일수(오늘 포함). 1=오늘만 남김(기본), 7=최근 7일치,
-             0=오늘 포함 전부 삭제. 바꾸려면 이 값을 고친 뒤 install.sh를 다시 실행한다. -->
+        <!-- 보관 일수(오늘 포함). install.sh --retention-days <일수>로
+             설치하면 install.sh가 __RETENTION_DAYS__를 치환한다.
+             1=오늘만 남김(기본), 7=최근 7일치, 0=오늘 포함 전부 삭제. -->
         <key>RETENTION_DAYS</key>
-        <string>1</string>
+        <string>__RETENTION_DAYS__</string>
     </dict>
 
     <key>StandardOutPath</key>
